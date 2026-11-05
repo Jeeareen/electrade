@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, FormEvent } from "react";
+import Image from "next/image";
 import Listing from "@/components/Listing";
 import { initialListings } from "@/data/listings";
 
@@ -107,11 +108,13 @@ export default function Home() {
       {/* Figma Navbar */}
       <nav className="navbar">
         <a className="brand" href="#" aria-label="Electrade home">
-          <img
+          <Image
             src="/component.svg"
-            alt=""
-            aria-hidden="true"
+            alt="Electrade logo"
+            width={32}
+            height={32}
             className="w-8 h-8 object-contain invert brightness-0"
+            priority
           />
           Electrade
         </a>
