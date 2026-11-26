@@ -2,7 +2,10 @@
 
 import { useState, useMemo, FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import Listing from "@/components/Listing";
+import AuthModal from "@/components/AuthModal";
+import { useAuth } from "@/context/AuthContext";
 import { initialListings } from "@/data/listings";
 
 function Icon({
@@ -69,7 +72,6 @@ const CATEGORIES = ["All items", "Microcontrollers", "Sensors", "Components", "T
 export default function Home() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All items");
-  const [favorites, setFavorites] = useState<number[]>([]);
   const [sort, setSort] = useState("Newest");
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState("");
@@ -97,10 +99,17 @@ export default function Home() {
     window.setTimeout(() => setNotice(""), 3200);
   }
 
-  function toggleFavorite(id: number) {
-    setFavorites((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
-    );
+  const { user, signOut, favorites, toggleFavorite: toggleAuthFavorite } =
+    useAuth();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authPrompt, setAuthPrompt] = useState<string | null>(null);
+
+  async function toggleFavorite(id: number) {
+    const allowed = await toggleAuthFavorite(id);
+    if (!allowed) {
+      setAuthPrompt("Please sign in to add components to your favourites.");
+      setAuthModalOpen(true);
+    }
   }
 
   return (
@@ -126,19 +135,40 @@ export default function Home() {
           <a href="#community">Community</a>
         </div>
         <div className="nav-actions">
-          <button
-            type="button"
+          <Link
+            href="/favourites"
             className="icon-button"
             aria-label={`${favorites.length} saved items`}
+            title="View favourites"
           >
             <Icon name="heart" size={19} />
             {favorites.length > 0 && (
               <span className="favorite-count">{favorites.length}</span>
             )}
-          </button>
-          <button type="button" className="profile-button" aria-label="Open profile">
-            <Icon name="user" size={17} />
-          </button>
+          </Link>
+          {user ? (
+            <button
+              type="button"
+              className="profile-button flex-row! items-center! gap-2! rounded-xl! px-3! w-auto!"
+              title={`Signed in as ${user.email}`}
+              aria-label={`Signed in as ${user.email}`}
+            >
+              <Icon name="user" size={17} />
+              <span className="text-xs font-medium max-w-[120px] truncate">
+                {user.email?.split("@")[0]}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="profile-button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label="Sign in or sign up"
+              title="Sign in or sign up"
+            >
+              <Icon name="user" size={17} />
+            </button>
+          )}
           <button type="button" className="sell-button" onClick={handleSell}>
             <Icon name="plus" size={17} /> Sell a component
           </button>
@@ -268,6 +298,14 @@ export default function Home() {
           {notice}
         </div>
       )}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthPrompt(null);
+        }}
+        promptMessage={authPrompt}
+      />
     </main>
   );
 }
