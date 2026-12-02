@@ -4,7 +4,7 @@ import { ListingItem } from "@/data/listings";
 interface ListingProps {
   item: ListingItem;
   isFavorite: boolean;
-  onToggleFavorite: (id: number) => void;
+  onToggleFavorite: (id: string | number) => void;
 }
 
 export default function Listing({
@@ -23,7 +23,15 @@ export default function Listing({
           className="object-cover"
           style={{ objectPosition: item.imagePosition || "center" }}
         />
-        <span className={`condition ${item.condition === "New" ? "new" : ""}`}>
+        <span
+          className={`condition ${
+            item.condition === "New"
+              ? "new"
+              : item.condition === "Not working / For parts"
+                ? "not-working"
+                : ""
+          }`}
+        >
           {item.condition === "New" && (
             <svg
               width={10}
@@ -39,7 +47,9 @@ export default function Listing({
               <path d="m5 12 4 4L19 6" />
             </svg>
           )}
-          {item.condition}
+          {item.condition === "Not working / For parts"
+            ? "For parts"
+            : item.condition}
         </span>
       </div>
 
@@ -80,7 +90,9 @@ export default function Listing({
             <span>{item.seller}</span>
             <small>{item.grade}</small>
           </div>
-          <strong>${item.price}</strong>
+          <strong>
+            {item.currency === "TL" ? `₺${item.price}` : `$${item.price}`}
+          </strong>
         </div>
       </div>
     </article>

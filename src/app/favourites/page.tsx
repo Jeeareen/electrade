@@ -1,20 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Listing from "@/components/Listing";
 import AuthModal from "@/components/AuthModal";
 import { useAuth } from "@/context/AuthContext";
-import { initialListings } from "@/data/listings";
+import { initialListings, ListingItem } from "@/data/listings";
+import { subscribeToListings } from "@/lib/listings";
 
 export default function FavouritesPage() {
-  const { user, loading, favorites, toggleFavorite, signOut } = useAuth();
+  const { user, loading, favorites, toggleFavorite } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [firestoreListings, setFirestoreListings] = useState<ListingItem[]>([]);
 
-  const favouriteListings = initialListings.filter((item) =>
-    favorites.includes(item.id)
-  );
+  useEffect(() => {
+    const unsubscribe = subscribeToListings((items) => {
+      setFirestoreListings(items);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const favouriteListings = useMemo(() => {
+    const all = [...firestoreListings, ...initialListings];
+    return all.filter((item) => favorites.includes(String(item.id)));
+  }, [favorites, firestoreListings]);
 
   return (
     <main className="min-h-screen bg-[#f6faf9] text-[#102b29]">
@@ -31,43 +41,105 @@ export default function FavouritesPage() {
           Electrade
         </Link>
         <div className="nav-links" aria-label="Main navigation">
-          <Link href="/">Marketplace</Link>
-          <Link className="active" href="/favourites">
-            Favourites
-          </Link>
+          <Link href="/marketplace">Marketplace</Link>
+          <Link href="/what-is-electrade">What is Electrade</Link>
         </div>
         <div className="nav-actions">
+          <Link
+            href="/favourites"
+            className="icon-button bg-white/15"
+            aria-label={`${favorites.length} saved items`}
+            title="View favourites"
+          >
+            <svg
+              width={19}
+              height={19}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5a5.5 5.5 0 0 0 1-8.9Z" />
+            </svg>
+            {favorites.length > 0 && (
+              <span className="favorite-count">{favorites.length}</span>
+            )}
+          </Link>
           {user ? (
-            <button
-              type="button"
-              className="profile-button flex-row! items-center! gap-2! rounded-xl! px-3! w-auto!"
+            <Link
+              href="/profile"
+              className="profile-button"
               title={`Signed in as ${user.email}`}
               aria-label={`Signed in as ${user.email}`}
             >
-              <span className="text-xs font-medium max-w-[120px] truncate">
-                {user.email?.split("@")[0]}
-              </span>
-            </button>
+              <svg
+                width={17}
+                height={17}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+              </svg>
+            </Link>
           ) : (
             <button
               type="button"
-              className="sell-button"
+              className="profile-button"
               onClick={() => setAuthModalOpen(true)}
+              aria-label="Sign in or sign up"
+              title="Sign in or sign up"
             >
-              Sign In
+              <svg
+                width={17}
+                height={17}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+              </svg>
             </button>
           )}
+          <Link href="/sell" className="sell-button">
+            <svg
+              width={17}
+              height={17}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>{" "}
+            Sell a component
+          </Link>
         </div>
       </nav>
 
       <section className="mx-auto max-w-6xl px-6 py-10">
         <div className="mb-8 flex items-center justify-between">
           <div>
-            <span className="eyebrow">Saved components</span>
-            <h1 className="mt-1 text-3xl font-bold">Your Favourites</h1>
+            <h1 className="text-3xl font-bold">Your Favourites</h1>
           </div>
           <Link
-            href="/"
+            href="/marketplace"
             className="rounded-xl border border-[#14b8a6]/30 bg-white px-4 py-2 text-sm font-medium text-[#102b29] transition hover:bg-[#14b8a6]/10"
           >
             ← Back to Marketplace
@@ -98,7 +170,7 @@ export default function FavouritesPage() {
               here.
             </p>
             <Link
-              href="/"
+              href="/marketplace"
               className="mt-4 inline-block rounded-xl bg-[#14b8a6] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0d9488]"
             >
               Browse Marketplace

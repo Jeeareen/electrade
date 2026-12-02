@@ -28,8 +28,8 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   isConfigured: boolean;
-  favorites: number[];
-  toggleFavorite: (listingId: number) => Promise<boolean>;
+  favorites: string[];
+  toggleFavorite: (listingId: string | number) => Promise<boolean>;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -40,7 +40,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -68,7 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = snapshot.data();
       if (data && Array.isArray(data.favourites)) {
         setFavorites(
-          data.favourites.filter((id): id is number => typeof id === "number")
+          data.favourites
+            .filter(
+              (id): id is string | number =>
+                typeof id === "string" || typeof id === "number"
+            )
+            .map((id) => String(id))
         );
       } else {
         setFavorites([]);
@@ -78,14 +83,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [user]);
 
-  async function toggleFavorite(listingId: number): Promise<boolean> {
+  async function toggleFavorite(listingId: string | number): Promise<boolean> {
     if (!user) {
       return false;
     }
 
-    const nextFavorites = favorites.includes(listingId)
-      ? favorites.filter((id) => id !== listingId)
-      : [...favorites, listingId];
+    const normalizedId = String(listingId);
+    const nextFavorites = favorites.includes(normalizedId)
+      ? favorites.filter((id) => id !== normalizedId)
+      : [...favorites, normalizedId];
 
     setFavorites(nextFavorites);
 
