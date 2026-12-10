@@ -1,5 +1,11 @@
-const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+function cleanEnv(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const cleaned = value.trim().replace(/^["']|["']$/g, "").trim();
+  return cleaned || undefined;
+}
+
+const cloudName = cleanEnv(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME);
+const uploadPreset = cleanEnv(process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET);
 
 function resolveElectradeFolder(raw?: string): string {
   const cleaned = (raw ?? "").trim().replace(/^\/+|\/+$/g, "");

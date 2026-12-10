@@ -77,6 +77,8 @@ const CATEGORIES = [
   "Other",
 ];
 
+const ITEMS_PER_PAGE = 12;
+
 export default function MarketplacePage() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All items");
@@ -129,6 +131,20 @@ export default function MarketplacePage() {
     return filtered;
   }, [activeCategory, allListings, query, sort]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(visibleListings.length / ITEMS_PER_PAGE)
+  );
+  const currentPage = Math.min(page, totalPages);
+  const paginatedListings = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return visibleListings.slice(start, start + ITEMS_PER_PAGE);
+  }, [currentPage, visibleListings]);
+  const pageNumbers = useMemo(
+    () => Array.from({ length: totalPages }, (_, index) => index + 1),
+    [totalPages]
+  );
+
   const { user, favorites, hasUnreadMessages, toggleFavorite: toggleAuthFavorite } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<string | null>(null);
@@ -142,7 +158,7 @@ export default function MarketplacePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f6faf9] text-[#102b29]">
+    <main className="flex min-h-screen flex-col bg-[#f6faf9] text-[#102b29]">
       {/* Navbar */}
       <nav className="navbar">
         <Link className="brand" href="/" aria-label="Electrade home">
@@ -306,9 +322,9 @@ export default function MarketplacePage() {
           </div>
         </div>
 
-        {visibleListings.length > 0 ? (
+        {paginatedListings.length > 0 ? (
           <div className="listing-grid">
-            {visibleListings.map((item) => (
+            {paginatedListings.map((item) => (
               <Listing
                 key={item.id}
                 item={item}
@@ -333,34 +349,37 @@ export default function MarketplacePage() {
         )}
 
         <div className="catalog-footer">
-          <p>Giving good components a second circuit.</p>
-          <div className="pagination" aria-label="Pagination">
-            <button
-              type="button"
-              className="prev"
-              disabled={page === 1}
-              onClick={() => setPage(Math.max(1, page - 1))}
-            >
-              <Icon name="arrow" size={16} /> Previous
-            </button>
-            {[1, 2, 3, 4].map((number) => (
+          {visibleListings.length > 0 && (
+            <div className="pagination" aria-label="Pagination">
               <button
                 type="button"
-                key={number}
-                className={page === number ? "current" : ""}
-                onClick={() => setPage(number)}
+                className="prev"
+                disabled={currentPage === 1}
+                onClick={() => setPage(Math.max(1, currentPage - 1))}
               >
-                {number}
+                <Icon name="arrow" size={16} /> Previous
               </button>
-            ))}
-            <button
-              type="button"
-              className="next"
-              onClick={() => setPage(Math.min(4, page + 1))}
-            >
-              Next <Icon name="arrow" size={16} />
-            </button>
-          </div>
+              {pageNumbers.map((number) => (
+                <button
+                  type="button"
+                  key={number}
+                  className={currentPage === number ? "current" : ""}
+                  onClick={() => setPage(number)}
+                >
+                  {number}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="next"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+              >
+                Next <Icon name="arrow" size={16} />
+              </button>
+            </div>
+          )}
+          <p>Giving good components a second circuit.</p>
         </div>
       </section>
 
