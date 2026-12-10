@@ -36,7 +36,7 @@ function formatTime(timestamp: number): string {
 }
 
 export default function NotificationsPage() {
-  const { user, loading: authLoading, favorites, hasUnreadMessages } = useAuth();
+  const { user, loading: authLoading, favorites, hasUnreadMessages, hasUnreadNotifications } = useAuth();
   const router = useRouter();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -103,7 +103,7 @@ export default function NotificationsPage() {
         <div className="nav-actions">
           <Link
             href="/notifications"
-            className="icon-button bg-white/15"
+            className="icon-button relative bg-white/15"
             aria-label="Notifications"
             title="Notifications"
           >
@@ -121,6 +121,12 @@ export default function NotificationsPage() {
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
+            {hasUnreadNotifications && (
+              <span
+                className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#079f91]"
+                aria-label="Unread notifications"
+              />
+            )}
           </Link>
           <Link
             href="/messages"

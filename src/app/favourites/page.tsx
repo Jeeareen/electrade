@@ -10,7 +10,7 @@ import { ListingItem } from "@/data/listings";
 import { subscribeToListings } from "@/lib/listings";
 
 export default function FavouritesPage() {
-  const { user, loading, favorites, hasUnreadMessages, toggleFavorite } = useAuth();
+  const { user, loading, favorites, hasUnreadMessages, hasUnreadNotifications, toggleFavorite } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [firestoreListings, setFirestoreListings] = useState<ListingItem[]>([]);
 
@@ -48,7 +48,7 @@ export default function FavouritesPage() {
         <div className="nav-actions">
           <Link
             href="/notifications"
-            className="icon-button"
+            className="icon-button relative"
             aria-label="Notifications"
             title="Notifications"
           >
@@ -66,6 +66,12 @@ export default function FavouritesPage() {
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
+            {hasUnreadNotifications && (
+              <span
+                className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#079f91]"
+                aria-label="Unread notifications"
+              />
+            )}
           </Link>
           <Link
             href="/messages"

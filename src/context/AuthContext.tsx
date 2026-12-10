@@ -21,6 +21,7 @@ import {
   isConversationUnread,
   subscribeToUserConversations,
 } from "@/lib/chat";
+import { subscribeToNotifications } from "@/lib/notifications";
 
 export const ALLOWED_EMAIL_DOMAIN = "@agu.edu.tr";
 
@@ -34,6 +35,7 @@ interface AuthContextValue {
   isConfigured: boolean;
   favorites: string[];
   hasUnreadMessages: boolean;
+  hasUnreadNotifications: boolean;
   toggleFavorite: (listingId: string | number) => Promise<boolean>;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -47,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [hasUnreadMessages, setHasUnreadMessages] = useState<boolean>(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] =
+    useState<boolean>(false);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -58,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!firebaseUser) {
         setFavorites([]);
         setHasUnreadMessages(false);
+        setHasUnreadNotifications(false);
       }
       setLoading(false);
     });
@@ -95,10 +100,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const unsubscribe = subscribeToNotifications(user.uid, (items) => {
+      setHasUnreadNotifications(items.some((item) => !item.read));
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !user) {
+      return;
+    }
+
     const unsubscribe = subscribeToUserConversations(user.uid, (convs) => {
       setHasUnreadMessages(
         convs.some((conv) => isConversationUnread(conv, user.uid))
       );
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !user) {
+      return;
+    }
+
+    const unsubscribe = subscribeToNotifications(user.uid, (items) => {
+      setHasUnreadNotifications(items.some((item) => !item.read));
     });
 
     return () => unsubscribe();
@@ -174,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isConfigured: isFirebaseConfigured,
         favorites,
         hasUnreadMessages,
+        hasUnreadNotifications,
         toggleFavorite,
         signUp,
         signIn,
