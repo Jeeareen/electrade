@@ -13,6 +13,10 @@ import {
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { extractCloudinaryPublicId } from "@/lib/cloudinary";
 import { ComponentCondition, ListingItem } from "@/data/listings";
+import {
+  createNotification,
+  notifyListingFavouriters,
+} from "@/lib/notifications";
 
 export interface CreateListingInput {
   title: string;
@@ -100,11 +104,14 @@ export async function createListing(
 }
 
 /**
- * Updates a Firestore listing's status between active and sold.
+ * Updates a Firestore listing's status between active and sold, optionally recording the buyerId.
  */
 export async function updateListingStatus(
   listingId: string,
-  status: "active" | "sold"
+  status: "active" | "sold",
+  buyerId?: string | null,
+  listingTitle?: string,
+  sellerId?: string
 ): Promise<void> {
   if (!isFirebaseConfigured || !db) {
     throw new Error(
@@ -114,7 +121,82 @@ export async function updateListingStatus(
 
   await updateDoc(doc(db, "listings", listingId), {
     status,
+    buyerId: status === "sold" ? (buyerId ?? null) : null,
   });
+
+  if (status === "sold") {
+    try {
+      await notifyListingFavouriters({
+        listingId,
+        type: "fav_sold",
+        title: "Favourited item sold",
+        body: listingTitle
+          ? `"${listingTitle}" has been sold.`
+          : "A component in your favourites has been sold.",
+        href: `/marketplace/${encodeURIComponent(listingId)}`,
+        excludeUserIds: [sellerId, buyerId],
+      });
+    } catch {
+      // Non-blocking notification failure.
+    }
+
+    if (buyerId) {
+      try {
+        await createNotification({
+          userId: buyerId,
+          type: "leave_review",
+          title: "Are you satisfied with your purchase?",
+          body: listingTitle
+            ? `Leave a review for "${listingTitle}" and rate the seller & Electrade.`
+            : "Leave a review for your purchase and rate the seller & Electrade.",
+          href: `/review/${encodeURIComponent(listingId)}`,
+        });
+      } catch {
+        // Non-blocking notification failure.
+      }
+    }
+  }
+}
+
+/**
+ * Updates a listing's price and notifies users who favourited it if the price dropped.
+ */
+export async function updateListingPrice(params: {
+  listingId: string;
+  newPrice: number;
+  oldPrice: number;
+  listingTitle: string;
+  currency?: "TL" | "USD";
+  sellerId?: string;
+}): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error(
+      "Firebase is not configured. Add your NEXT_PUBLIC_FIREBASE_* variables to .env.local."
+    );
+  }
+
+  const { listingId, newPrice, oldPrice, listingTitle, currency, sellerId } =
+    params;
+
+  await updateDoc(doc(db, "listings", listingId), {
+    price: newPrice,
+  });
+
+  if (newPrice < oldPrice) {
+    const symbol = currency === "USD" ? "$" : "₺";
+    try {
+      await notifyListingFavouriters({
+        listingId,
+        type: "price_drop",
+        title: "Price drop on a favourite!",
+        body: `"${listingTitle}" dropped from ${symbol}${oldPrice} to ${symbol}${newPrice}.`,
+        href: `/marketplace/${encodeURIComponent(listingId)}`,
+        excludeUserIds: [sellerId],
+      });
+    } catch {
+      // Non-blocking notification failure.
+    }
+  }
 }
 
 /**
@@ -174,6 +256,66 @@ export async function deleteListing(
   await deleteDoc(doc(db, "listings", String(item.id)));
 }
 
+function parseListingDocument(
+  id: string,
+  data: Record<string, unknown>
+): ListingItem | null {
+  const images = Array.isArray(data.images)
+    ? data.images.filter((url): url is string => typeof url === "string")
+    : [];
+  const imagePublicIds = Array.isArray(data.imagePublicIds)
+    ? data.imagePublicIds.filter((pid): pid is string => typeof pid === "string")
+    : undefined;
+  const primaryImage =
+    typeof data.image === "string" && data.image ? data.image : images[0] || "";
+
+  if (
+    typeof data.title !== "string" ||
+    typeof data.category !== "string" ||
+    typeof data.price !== "number" ||
+    !primaryImage
+  ) {
+    return null;
+  }
+
+  let createdAtMs: number | undefined;
+  if (data.createdAt instanceof Timestamp) {
+    createdAtMs = data.createdAt.toMillis();
+  } else if (typeof data.createdAt === "number") {
+    createdAtMs = data.createdAt;
+  }
+
+  return {
+    id,
+    title: data.title,
+    category: data.category,
+    price: data.price,
+    currency: data.currency === "USD" ? "USD" : "TL",
+    condition:
+      typeof data.condition === "string"
+        ? (data.condition as ComponentCondition)
+        : "Used - Good",
+    description:
+      typeof data.description === "string" ? data.description : undefined,
+    seller:
+      typeof data.seller === "string" && data.seller
+        ? data.seller
+        : "AGU Student",
+    sellerId: typeof data.sellerId === "string" ? data.sellerId : undefined,
+    sellerEmail:
+      typeof data.sellerEmail === "string" ? data.sellerEmail : null,
+    grade:
+      typeof data.grade === "string" && data.grade ? data.grade : "AGU Student",
+    image: primaryImage,
+    images: images.length > 0 ? images : [primaryImage],
+    imagePublicIds,
+    ownershipConfirmed: Boolean(data.ownershipConfirmed),
+    status: data.status === "sold" ? "sold" : "active",
+    buyerId: typeof data.buyerId === "string" ? data.buyerId : null,
+    createdAt: createdAtMs,
+  };
+}
+
 /**
  * Subscribes to live component listings stored in Firestore ordered newest first.
  */
@@ -196,69 +338,44 @@ export function subscribeToListings(
       const items: ListingItem[] = [];
 
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data();
-        const images = Array.isArray(data.images)
-          ? data.images.filter((url): url is string => typeof url === "string")
-          : [];
-        const imagePublicIds = Array.isArray(data.imagePublicIds)
-          ? data.imagePublicIds.filter(
-              (id): id is string => typeof id === "string"
-            )
-          : undefined;
-        const primaryImage =
-          typeof data.image === "string" && data.image
-            ? data.image
-            : images[0] || "";
-
-        if (
-          typeof data.title !== "string" ||
-          typeof data.category !== "string" ||
-          typeof data.price !== "number" ||
-          !primaryImage
-        ) {
-          return;
+        const parsed = parseListingDocument(docSnap.id, docSnap.data());
+        if (parsed) {
+          items.push(parsed);
         }
-
-        let createdAtMs: number | undefined;
-        if (data.createdAt instanceof Timestamp) {
-          createdAtMs = data.createdAt.toMillis();
-        } else if (typeof data.createdAt === "number") {
-          createdAtMs = data.createdAt;
-        }
-
-        items.push({
-          id: docSnap.id,
-          title: data.title,
-          category: data.category,
-          price: data.price,
-          currency: data.currency === "USD" ? "USD" : "TL",
-          condition:
-            typeof data.condition === "string"
-              ? (data.condition as ComponentCondition)
-              : "Used - Good",
-          description:
-            typeof data.description === "string" ? data.description : undefined,
-          seller:
-            typeof data.seller === "string" && data.seller
-              ? data.seller
-              : "AGU Student",
-          sellerId:
-            typeof data.sellerId === "string" ? data.sellerId : undefined,
-          grade:
-            typeof data.grade === "string" && data.grade
-              ? data.grade
-              : "AGU Student",
-          image: primaryImage,
-          images: images.length > 0 ? images : [primaryImage],
-          imagePublicIds,
-          ownershipConfirmed: Boolean(data.ownershipConfirmed),
-          status: data.status === "sold" ? "sold" : "active",
-          buyerId: typeof data.buyerId === "string" ? data.buyerId : null,
-          createdAt: createdAtMs,
-        });
       });
 
       onChange(items);
+    },
+    (error) => {
+      if (onError) {
+        onError(error);
+      }
+    }
+  );
+}
+
+/**
+ * Subscribes to a single component listing document in Firestore by ID.
+ */
+export function subscribeToListing(
+  listingId: string,
+  onChange: (item: ListingItem | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  if (!isFirebaseConfigured || !db || !listingId) {
+    onChange(null);
+    return () => {};
+  }
+
+  return onSnapshot(
+    doc(db, "listings", listingId),
+    (docSnap) => {
+      if (!docSnap.exists()) {
+        onChange(null);
+        return;
+      }
+
+      onChange(parseListingDocument(docSnap.id, docSnap.data()));
     },
     (error) => {
       if (onError) {

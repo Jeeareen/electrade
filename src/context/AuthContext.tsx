@@ -17,6 +17,10 @@ import {
 } from "firebase/auth";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
+import {
+  isConversationUnread,
+  subscribeToUserConversations,
+} from "@/lib/chat";
 
 export const ALLOWED_EMAIL_DOMAIN = "@agu.edu.tr";
 
@@ -29,6 +33,7 @@ interface AuthContextValue {
   loading: boolean;
   isConfigured: boolean;
   favorites: string[];
+  hasUnreadMessages: boolean;
   toggleFavorite: (listingId: string | number) => Promise<boolean>;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -41,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [hasUnreadMessages, setHasUnreadMessages] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -51,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
       if (!firebaseUser) {
         setFavorites([]);
+        setHasUnreadMessages(false);
       }
       setLoading(false);
     });
@@ -78,6 +85,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setFavorites([]);
       }
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !user) {
+      return;
+    }
+
+    const unsubscribe = subscribeToUserConversations(user.uid, (convs) => {
+      setHasUnreadMessages(
+        convs.some((conv) => isConversationUnread(conv, user.uid))
+      );
     });
 
     return () => unsubscribe();
@@ -152,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isConfigured: isFirebaseConfigured,
         favorites,
+        hasUnreadMessages,
         toggleFavorite,
         signUp,
         signIn,

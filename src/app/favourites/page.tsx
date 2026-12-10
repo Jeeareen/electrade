@@ -6,11 +6,11 @@ import Image from "next/image";
 import Listing from "@/components/Listing";
 import AuthModal from "@/components/AuthModal";
 import { useAuth } from "@/context/AuthContext";
-import { initialListings, ListingItem } from "@/data/listings";
+import { ListingItem } from "@/data/listings";
 import { subscribeToListings } from "@/lib/listings";
 
 export default function FavouritesPage() {
-  const { user, loading, favorites, toggleFavorite } = useAuth();
+  const { user, loading, favorites, hasUnreadMessages, toggleFavorite } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [firestoreListings, setFirestoreListings] = useState<ListingItem[]>([]);
 
@@ -22,8 +22,9 @@ export default function FavouritesPage() {
   }, []);
 
   const favouriteListings = useMemo(() => {
-    const all = [...firestoreListings, ...initialListings];
-    return all.filter((item) => favorites.includes(String(item.id)));
+    return firestoreListings.filter((item) =>
+      favorites.includes(String(item.id))
+    );
   }, [favorites, firestoreListings]);
 
   return (
@@ -45,6 +46,53 @@ export default function FavouritesPage() {
           <Link href="/what-is-electrade">What is Electrade</Link>
         </div>
         <div className="nav-actions">
+          <Link
+            href="/notifications"
+            className="icon-button"
+            aria-label="Notifications"
+            title="Notifications"
+          >
+            <svg
+              width={19}
+              height={19}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          </Link>
+          <Link
+            href="/messages"
+            className="icon-button relative"
+            aria-label="Messages"
+            title="Messages"
+          >
+            <svg
+              width={19}
+              height={19}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            {hasUnreadMessages && (
+              <span
+                className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#079f91]"
+                aria-label="Unread messages"
+              />
+            )}
+          </Link>
           <Link
             href="/favourites"
             className="icon-button bg-white/15"

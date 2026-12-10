@@ -617,12 +617,25 @@ select {
 
 @media (max-width: 800px) {
   .navbar {
-    padding: 0 20px;
+    padding: 0 16px;
+    gap: 12px;
   }
 
-  .profile-button,
-  .icon-button {
-    display: none;
+  .nav-actions {
+    gap: 6px;
+  }
+
+  .sell-button {
+    height: 36px;
+    padding: 0 12px;
+    gap: 5px;
+    font-size: 0;
+    white-space: nowrap;
+  }
+
+  .sell-button::after {
+    content: "Sell";
+    font-size: 12px;
   }
 
   .market-header {
@@ -666,13 +679,50 @@ select {
 }
 
 @media (max-width: 560px) {
+  .navbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
   .brand {
-    font-size: 21px;
+    font-size: 18px;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .brand img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .nav-actions {
+    gap: 5px;
+  }
+
+  .icon-button,
+  .profile-button {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+
+  .icon-button svg,
+  .profile-button svg {
+    width: 15px;
+    height: 15px;
   }
 
   .sell-button {
-    padding: 0 11px;
+    height: 32px;
+    padding: 0 9px;
+    gap: 4px;
     font-size: 0;
+    flex-shrink: 0;
+  }
+
+  .sell-button svg {
+    width: 14px;
+    height: 14px;
   }
 
   .sell-button::after {
@@ -697,5 +747,17 @@ select {
   .pagination .prev,
   .pagination .next {
     font-size: 0;
+  }
+}
+
+@media (max-width: 370px) {
+  .brand {
+    font-size: 15px;
+  }
+
+  .icon-button,
+  .profile-button {
+    width: 29px;
+    height: 29px;
   }
 }

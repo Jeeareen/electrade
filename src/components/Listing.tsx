@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ListingItem } from "@/data/listings";
 
 interface ListingProps {
@@ -12,9 +13,11 @@ export default function Listing({
   isFavorite,
   onToggleFavorite,
 }: ListingProps) {
+  const detailHref = `/marketplace/${encodeURIComponent(String(item.id))}`;
+
   return (
     <article className="listing-card">
-      <div className="product-image-wrap">
+      <Link href={detailHref} className="product-image-wrap block">
         <Image
           src={item.image}
           alt={item.title}
@@ -51,15 +54,23 @@ export default function Listing({
             ? "For parts"
             : item.condition}
         </span>
-      </div>
+      </Link>
 
       <div className="listing-details">
         <div className="title-row">
-          <h2>{item.title}</h2>
+          <h2>
+            <Link href={detailHref} className="hover:text-[#079f91] transition-colors">
+              {item.title}
+            </Link>
+          </h2>
           <button
             type="button"
             className={isFavorite ? "card-heart saved" : "card-heart"}
-            onClick={() => onToggleFavorite(item.id)}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleFavorite(item.id);
+            }}
             aria-label={
               isFavorite
                 ? `Remove ${item.title} from saved items`
@@ -84,7 +95,7 @@ export default function Listing({
 
         <span className="category">{item.category}</span>
 
-        <div className="card-footer">
+        <Link href={detailHref} className="card-footer">
           <div className="seller-avatar">{item.seller.charAt(0)}</div>
           <div className="seller">
             <span>{item.seller}</span>
@@ -93,7 +104,7 @@ export default function Listing({
           <strong>
             {item.currency === "TL" ? `₺${item.price}` : `$${item.price}`}
           </strong>
-        </div>
+        </Link>
       </div>
     </article>
   );
