@@ -228,17 +228,30 @@ export default function SellPage() {
       }
 
       setStatusText("Publishing listing...");
-      await createListing({
-        title: trimmedTitle,
-        category,
-        condition,
-        price: Math.round(numericPrice * 100) / 100,
-        description: trimmedDescription,
-        images: uploadedUrls,
-        imagePublicIds: uploadedPublicIds,
-        sellerId: user.uid,
-        sellerEmail: user.email,
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        window.setTimeout(() => {
+          reject(
+            new Error(
+              "Publishing timed out. Please check your internet connection and Firestore rules, then try again."
+            )
+          );
+        }, 15000);
       });
+
+      await Promise.race([
+        createListing({
+          title: trimmedTitle,
+          category,
+          condition,
+          price: Math.round(numericPrice * 100) / 100,
+          description: trimmedDescription,
+          images: uploadedUrls,
+          imagePublicIds: uploadedPublicIds,
+          sellerId: user.uid,
+          sellerEmail: user.email,
+        }),
+        timeoutPromise,
+      ]);
 
       if (typeof window !== "undefined") {
         window.sessionStorage.setItem(
